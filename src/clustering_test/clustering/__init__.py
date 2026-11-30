@@ -15,10 +15,35 @@ from .base import (
     OnlineClusterer,
 )
 from .dbstream import DBSTREAM
+from .gaussian_lda import (
+    AliasTable,
+    GaussianLDA,
+    TopicState,
+    cholesky_rank1_downdate,
+    cholesky_rank1_update,
+    log_multivariate_t,
+    log_multivariate_t_batch,
+)
 from .igmm import IGMM, AnomalyRecord, ClusterSignature
 from .ogmc import OGMC, bcubed_fmeasure, tune_ogmc_grid
+from .sde_dpmm import (
+    LexiconSentimentScorer,
+    PrecomputedSentimentScorer,
+    SDEClusterState,
+    SDEConfig,
+    SDEDPMM,
+    SentimentPosterior,
+    SentimentScorer,
+    VaderSentimentScorer,
+    clustering_accuracy,
+    evaluate_opinion_clustering,
+    log_student_t_1d,
+    rising_log_factorial,
+    simple_tokenize,
+)
 
 __all__ = [
+    "AliasTable",
     "AnomalyRecord",
     "BaseClusterer",
     "ClusterSignature",
@@ -31,11 +56,30 @@ __all__ = [
     "DistanceStrategy",
     "EuclideanDistance",
     "ExponentialDecay",
+    "GaussianLDA",
     "GibbsClusterer",
     "IGMM",
+    "LexiconSentimentScorer",
     "MicroCluster",
     "OGMC",
     "OnlineClusterer",
+    "PrecomputedSentimentScorer",
+    "SDEClusterState",
+    "SDEConfig",
+    "SDEDPMM",
+    "SentimentPosterior",
+    "SentimentScorer",
+    "TopicState",
+    "VaderSentimentScorer",
     "bcubed_fmeasure",
+    "cholesky_rank1_downdate",
+    "cholesky_rank1_update",
+    "clustering_accuracy",
+    "evaluate_opinion_clustering",
+    "log_multivariate_t",
+    "log_multivariate_t_batch",
+    "log_student_t_1d",
+    "rising_log_factorial",
+    "simple_tokenize",
     "tune_ogmc_grid",
 ]

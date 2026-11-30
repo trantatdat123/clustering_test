@@ -22,6 +22,10 @@ class TestClustering(unittest.TestCase):
         available = ClustererFactory.available()
         self.assertIn("ogmm", available)
         self.assertIn("ogmc", available)
+        self.assertIn("gaussian_lda", available)
+        self.assertIn("glda", available)
+        self.assertIn("sde_dpmm", available)
+        self.assertIn("sdedpmm", available)
 
     def test_ogmc_process_predict_and_state(self) -> None:
         """Kiểm thử tích hợp OGMC chuẩn paper qua ClustererFactory và ClusterEventBus."""

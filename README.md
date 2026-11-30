@@ -4,7 +4,7 @@ Pipeline xử lý và phân cụm dữ liệu văn bản tiếng Việt quy mô 
 1. **Preprocessing (`clustering_test.preprocessing`)**: Streaming `JSON` → `CSV` tối ưu RAM (chỉ trích xuất `id`, `content`, hỗ trợ deduplicate bằng SQLite tạm).
 2. **EDA (`notebooks/eda_merged.ipynb`)**: Khám phá dữ liệu lớn (`data/preprocessed_csv/merged.csv`, >10.6 triệu dòng) bằng Polars streaming & lấy mẫu phân tầng `read_csv_batched`.
 3. **Dense Embedding (`clustering_test.embedding`)**: Chuẩn hóa tiếng Việt (Unicode NFC, tự động tách từ cho model gốc PhoBERT) và sinh vector dense embedding (`mean` / `cls` pooling, FP16 trên CUDA).
-4. **Online Clustering (`clustering_test.clustering`)**: Framework phân cụm trực tuyến (`OnlineClusterer`, `BaseClusterer`, `ClustererFactory`) với 3 thuật toán đã triển khai đầy đủ: **`OGMC`**, **`DBSTREAM`**, và **`IGMM`**.
+4. **Online Clustering (`clustering_test.clustering`)**: Framework phân cụm trực tuyến (`OnlineClusterer`, `GibbsClusterer`, `BaseClusterer`, `ClustererFactory`) với 5 thuật toán đã triển khai đầy đủ: **`OGMC`**, **`DBSTREAM`**, **`IGMM`**, **`GaussianLDA`**, và **`SDEDPMM`**.
 
 ## Cấu trúc thư mục
 
@@ -15,11 +15,13 @@ clustering_test/
 ├── src/clustering_test/
 │   ├── preprocessing/                 # Streaming JSON -> CSV (json_to_csv.py)
 │   ├── embedding/                     # Vietnamese dense embedding pipeline (pipeline.py)
-│   └── clustering/                    # Base framework + OGMC, DBSTREAM, IGMM
-│       ├── base.py                    # BaseClusterer, ClustererFactory, Distance/Decay, EventBus
+│   └── clustering/                    # Base framework + OGMC, DBSTREAM, IGMM, GaussianLDA, SDEDPMM
+│       ├── base.py                    # BaseClusterer, GibbsClusterer, ClustererFactory, EventBus
 │       ├── ogmc.py                    # Online Gaussian Mixture Clustering + BCubed F-measure & grid search
 │       ├── dbstream.py                # Pure-PyTorch DBSTREAM (shared-density reclustering)
-│       └── igmm.py                    # Incremental Gaussian Mixture Model cho data stream
+│       ├── igmm.py                    # Incremental Gaussian Mixture Model cho data stream
+│       ├── gaussian_lda.py            # Gaussian LDA (Cholesky + Alias MH Gibbs, fix/online OOV)
+│       └── sde_dpmm.py                # One-Pass SDE-DPMM (Word Dirichlet-Mult + Sentiment Student-t)
 ├── notebooks/
 │   ├── preprocess_local.ipynb         # Chạy preprocess streaming trên máy local
 │   ├── eda_merged.ipynb               # EDA file merged.csv (>10.6M dòng) bằng Polars streaming
@@ -31,7 +33,9 @@ clustering_test/
     ├── test_clustering.py
     ├── test_ogmc.py
     ├── test_dbstream.py
-    └── test_igmm.py
+    ├── test_igmm.py
+    ├── test_gaussian_lda.py
+    └── test_sde_dpmm.py
 ```
 
 ## Cài đặt (Editable)
@@ -73,7 +77,7 @@ python -m clustering_test.embedding.pipeline -i data/preprocessed_csv/1.csv -o e
 ```
 
 ### 4. Chạy Online Clustering trong Python
-`ClustererFactory` hỗ trợ khởi tạo thống nhất cho `"ogmc"`, `"dbstream"`, và `"igmm"`:
+`ClustererFactory` hỗ trợ khởi tạo thống nhất cho `"ogmc"`, `"dbstream"`, `"igmm"`, `"gaussian_lda"` (`"glda"`), và `"sde_dpmm"` (`"sdedpmm"`):
 
 ```python
 import torch
@@ -98,6 +102,13 @@ dbstream = ClustererFactory.create("dbstream", r=0.6, decay_lambda=0.001, t_gap=
 
 # 3) IGMM
 igmm = ClustererFactory.create("igmm", k_local=8, n_nearest_candidates=4, min_points_large_cluster=10)
+
+# 4) Gaussian LDA (Cholesky + Alias MH, hỗ trợ OOV & online partial_fit)
+glda = ClustererFactory.create("gaussian_lda", n_topics=10, sampler="alias_cholesky", seed=42)
+
+# 5) SDE-DPMM (One-Pass phân cụm quan điểm kết hợp từ vựng + cảm xúc Student-t)
+sde = ClustererFactory.create("sde_dpmm", alpha=0.002, beta=0.0004, eps0=0.01)
+cid = sde.partial_fit_predict_one(["good", "policy", "tax"], sentiment_score=0.8)
 ```
 
 ## Chạy kiểm thử

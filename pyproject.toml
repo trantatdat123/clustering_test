@@ -11,6 +11,7 @@ requires-python = ">=3.10"
 dependencies = [
     "numpy",
     "scikit-learn",
+    "scipy",
     "torch",
     "transformers",
     "tqdm",
@@ -19,7 +20,7 @@ dependencies = [
 [project.optional-dependencies]
 vn = ["pyvi", "underthesea"]
 notebook = ["pandas", "jupyter"]
-dev = ["pytest", "scipy"]
+dev = ["pytest"]
 
 [project.scripts]
 ct-preprocess = "clustering_test.preprocessing.json_to_csv:main"
