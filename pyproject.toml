@@ -5,26 +5,28 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "clustering-test"
 version = "0.1.0"
-description = "Low-RAM JSON-to-CSV preprocessing, Vietnamese dense embeddings, and online clustering."
+description = "Online and streaming clustering algorithms framework."
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
     "numpy",
+    "pyarrow",
     "scikit-learn",
     "scipy",
     "torch",
-    "transformers",
     "tqdm",
 ]
 
 [project.optional-dependencies]
-vn = ["pyvi", "underthesea"]
 notebook = ["pandas", "jupyter"]
 dev = ["pytest"]
 
 [project.scripts]
-ct-preprocess = "clustering_test.preprocessing.json_to_csv:main"
-ct-embed = "clustering_test.embedding.pipeline:main"
+ct-data = "clustering_test.pipeline.cli:main"
+ct-cluster = "clustering_test.experiments.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]

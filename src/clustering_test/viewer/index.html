@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cluster Post Viewer — Xem Bài Viết Theo Cụm</title>
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --surface: #ffffff;
+      --border: #dfe5ef;
+      --text: #1b2430;
+      --muted: #5c6b7f;
+      --primary: #2563eb;
+      --primary-soft: #eff6ff;
+      --accent: #0f766e;
+      --warn: #b45309;
+      --badge-bg: #eef2f7;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+    .brand {
+      font-weight: 700;
+      font-size: 15px;
+      color: var(--primary);
+      margin-right: 6px;
+      white-space: nowrap;
+    }
+    select, input[type="text"], input[type="number"] {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 10px;
+      font-size: 13px;
+      background: #fff;
+      color: var(--text);
+    }
+    button {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-size: 13px;
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+      font-weight: 500;
+    }
+    button:hover { background: #f1f5f9; }
+    button.primary {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    button.primary:hover { background: #1d4ed8; }
+    button.chip {
+      padding: 4px 8px;
+      font-size: 12px;
+    }
+    button.chip.active {
+      background: var(--primary-soft);
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+    .summary-bar {
+      background: #fafcff;
+      border-bottom: 1px solid var(--border);
+      padding: 7px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+    .summary-bar strong { color: var(--text); }
+    .main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 390px 1fr;
+      min-height: 0;
+    }
+    .left-pane {
+      border-right: 1px solid var(--border);
+      background: var(--surface);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .controls {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+    .cluster-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .cluster-card {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 10px;
+      cursor: pointer;
+      background: #fff;
+      transition: border-color 0.12s, background 0.12s;
+    }
+    .cluster-card:hover { border-color: #93c5fd; background: #f8fbff; }
+    .cluster-card.selected {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+    }
+    .cluster-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12.5px;
+      margin-bottom: 4px;
+    }
+    .cid-tag {
+      font-weight: 700;
+      color: var(--primary);
+    }
+    .hot-badge {
+      background: #fef3c7;
+      color: var(--warn);
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-weight: 600;
+      font-size: 11.5px;
+    }
+    .meta-sub {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+    .preview-txt {
+      font-size: 12.5px;
+      line-height: 1.4;
+      color: #2c3849;
+    }
+    .pager {
+      padding: 8px 12px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .right-pane {
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      background: var(--bg);
+    }
+    .detail-header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .posts-wrap {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .post-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+    }
+    .post-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+    .pill {
+      background: var(--badge-bg);
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      color: #334155;
+    }
+    .pill.repost { background: #dcfce7; color: #166534; font-weight: 600; }
+    .pill.cos { background: #e0f2fe; color: #075985; font-weight: 600; }
+    .post-body {
+      font-size: 13.5px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .comments-box {
+      margin-top: 10px;
+      padding: 8px 10px;
+      background: #f8fafc;
+      border-left: 3px solid #cbd5e1;
+      border-radius: 4px;
+      font-size: 12.5px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .empty-state {
+      color: var(--muted);
+      text-align: center;
+      margin-top: 60px;
+      font-size: 14px;
+    }
+    .error-banner {
+      background: #fef2f2;
+      color: #991b1b;
+      border-bottom: 1px solid #fecaca;
+      padding: 8px 16px;
+      font-size: 13px;
+      display: none;
+    }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+    }
+    .modal {
+      background: #fff;
+      border-radius: 10px;
+      width: 92vw;
+      max-width: 1180px;
+      max-height: 82vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.22);
+    }
+    .modal-head {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 600;
+    }
+    .modal-body {
+      overflow: auto;
+      padding: 12px 16px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    th, td {
+      border-bottom: 1px solid var(--border);
+      padding: 6px 8px;
+      text-align: left;
+      white-space: nowrap;
+    }
+    th { background: #f8fafc; position: sticky; top: 0; }
+    tr.clickable-row:hover { background: #eff6ff; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <header>
+    <span class="brand">Cluster Post Viewer</span>
+    <select id="fileSelect" style="min-width: 300px; max-width: 440px;"></select>
+    <input id="customPath" type="text" placeholder="Hoặc dán đường dẫn file nhãn .npy bất kỳ..." style="flex: 1; min-width: 210px;" />
+    <button class="primary" id="btnLoad">Nạp File Nhãn</button>
+    <button id="btnRefresh">↻ Làm mới DS</button>
+    <button id="btnAblation">📊 Bảng Ablation</button>
+  </header>
+
+  <div id="errorBanner" class="error-banner"></div>
+  <div id="summaryBar" class="summary-bar">Chưa nạp file nhãn nào.</div>
+
+  <div class="main">
+    <section class="left-pane">
+      <div class="controls">
+        <div class="row">
+          <button class="chip active" data-min="2" data-max="0">Cụm &ge; 2</button>
+          <button class="chip" data-min="5" data-max="0">Cụm &ge; 5</button>
+          <button class="chip" data-min="5" data-max="50">Vừa (5..50)</button>
+          <button class="chip" data-min="50" data-max="0">Lớn (&ge;50)</button>
+          <button class="chip" data-min="1" data-max="0">Tất cả</button>
+        </div>
+        <div class="row">
+          <select id="sortBy" style="flex: 1;">
+            <option value="hotness">Sắp xếp: Độ nóng (Tổng bài)</option>
+            <option value="unique">Sắp xếp: Nội dung gốc (Unique)</option>
+            <option value="comments">Sắp xếp: Tổng bình luận</option>
+            <option value="id">Sắp xếp: Cluster ID tăng dần</option>
+          </select>
+          <button id="btnRandom" title="Lấy ngẫu nhiên 10 cụm theo bộ lọc">🎲 Ngẫu nhiên</button>
+        </div>
+        <div class="row">
+          <input id="minSize" type="number" value="2" min="1" style="width: 72px;" title="Số bài tối thiểu" />
+          <span style="font-size:12px;color:var(--muted);">đến</span>
+          <input id="maxSize" type="number" value="0" min="0" style="width: 72px;" title="Số bài tối đa (0 = không giới hạn)" />
+          <input id="jumpCid" type="number" placeholder="Cluster ID..." style="flex: 1; min-width: 90px;" />
+          <button id="btnFilter">Lọc</button>
+        </div>
+      </div>
+      <div id="clusterList" class="cluster-list">
+        <div class="empty-state">Đang tải danh sách cụm...</div>
+      </div>
+      <div class="pager">
+        <button id="btnPrev">&laquo; Trước</button>
+        <span id="pagerInfo">Trang 1</span>
+        <button id="btnNext">Sau &raquo;</button>
+      </div>
+    </section>
+
+    <section class="right-pane">
+      <div class="detail-header">
+        <div id="detailTitle" style="font-weight: 600; font-size: 14px;">Chọn một cụm ở cột trái để xem nội dung bài viết</div>
+        <div class="row">
+          <label style="font-size:12.5px;color:var(--muted);">Số bài:</label>
+          <select id="postLimit">
+            <option value="5">5 bài</option>
+            <option value="10" selected>10 bài</option>
+            <option value="20">20 bài</option>
+            <option value="50">50 bài</option>
+            <option value="100">100 bài</option>
+          </select>
+          <select id="postStrategy">
+            <option value="spread">Trải đều thời gian (spread)</option>
+            <option value="centroid">Gần tâm cụm nhất (centroid)</option>
+            <option value="head">Bài sớm nhất (head)</option>
+            <option value="random">Ngẫu nhiên (random)</option>
+          </select>
+          <select id="dedupView">
+            <option value="group" selected>Gộp repost trùng (kèm ×N)</option>
+            <option value="all">Hiện rời mọi bài repost</option>
+          </select>
+        </div>
+      </div>
+      <div id="postsWrap" class="posts-wrap">
+        <div class="empty-state">Hãy chọn một cụm bất kỳ bên trái hoặc bấm <strong>🎲 Ngẫu nhiên</strong> để xem 5–10 bài viết trong cụm.</div>
+      </div>
+    </section>
+  </div>
+
+  <div id="ablationModal" class="modal-backdrop">
+    <div class="modal">
+      <div class="modal-head">
+        <span>Bảng So Sánh Ablation (ablation_summary.csv) — Bấm vào dòng để nạp file nhãn tương ứng</span>
+        <button id="btnCloseModal">Đóng ✕</button>
+      </div>
+      <div id="ablationBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      page: 1,
+      pageSize: 40,
+      totalMatching: 0,
+      selectedCid: null,
+      ablationRows: [],
+      randomMode: false,
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function showError(msg) {
+      const el = $("errorBanner");
+      if (!msg) {
+        el.style.display = "none";
+        el.textContent = "";
+      } else {
+        el.style.display = "block";
+        el.textContent = msg;
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    async function apiJson(url, options) {
+      const resp = await fetch(url, options);
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.error || `HTTP ${resp.status}`);
+      return data;
+    }
+
+    function renderSummary(cur) {
+      if (!cur || !cur.loaded) {
+        $("summaryBar").innerHTML = "Chưa có file nhãn nào được nạp. Hãy chạy <code>ct-cluster ablation</code> hoặc nhập đường dẫn file <code>.npy</code>.";
+        return;
+      }
+      const m = (cur.meta && cur.meta.metrics) ? cur.meta.metrics : {};
+      const algo = cur.meta && cur.meta.algorithm ? cur.meta.algorithm.toUpperCase() : "CUSTOM";
+      const win = cur.meta && cur.meta.window_minutes ? `${cur.meta.window_minutes}m` : "—";
+      const cos = m.intra_cos !== undefined ? m.intra_cos : "—";
+      const sil = m.silhouette !== undefined ? m.silhouette : "—";
+      $("summaryBar").innerHTML = `
+        <span>File: <strong>${escapeHtml(cur.filename)}</strong></span>
+        <span>Thuật toán: <strong>${escapeHtml(algo)}</strong> (chunk=${escapeHtml(win)})</span>
+        <span>Tổng bài: <strong>${cur.n_posts.toLocaleString()}</strong></span>
+        <span>Gán cụm: <strong>${cur.n_assigned.toLocaleString()}</strong></span>
+        <span>Nhiễu (-1): <strong>${cur.n_noise.toLocaleString()} (${cur.noise_pct}%)</strong></span>
+        <span>Boilerplate (-2): <strong>${cur.n_boilerplate.toLocaleString()} (${cur.boilerplate_pct}%)</strong></span>
+        <span>Tổng cụm: <strong>${cur.n_clusters.toLocaleString()}</strong> (&ge;5: <strong>${cur.n_ge5.toLocaleString()}</strong>)</span>
+        <span>intra_cos: <strong>${cos}</strong> | sil: <strong>${sil}</strong></span>
+      `;
+    }
+
+    async function refreshFiles(autoReloadClusters = true) {
+      try {
+        showError("");
+        const data = await apiJson("/api/files");
+        state.ablationRows = data.ablation_summary || [];
+        const sel = $("fileSelect");
+        sel.innerHTML = "";
+        if (!data.files || data.files.length === 0) {
+          const opt = document.createElement("option");
+          opt.value = "";
+          opt.textContent = "(Chưa có file .npy trong cluster_runs)";
+          sel.appendChild(opt);
+        } else {
+          for (const f of data.files) {
+            const opt = document.createElement("option");
+            opt.value = f.path;
+            const win = f.window_minutes ? ` | win=${f.window_minutes}m` : "";
+            const k = f.n_clusters != null ? ` | K=${f.n_clusters}` : "";
+            const cos = f.intra_cos != null ? ` | cos=${f.intra_cos}` : "";
+            opt.textContent = `${f.filename}${win}${k}${cos}`;
+            if (data.current && data.current.path === f.path) opt.selected = true;
+            sel.appendChild(opt);
+          }
+        }
+        renderSummary(data.current);
+        if (autoReloadClusters && data.current && data.current.loaded) {
+          state.page = 1;
+          await loadClusters(false);
+        }
+      } catch (err) {
+        showError(err.message);
+      }
+    }
+
+    async function loadFileByPath(pathStr) {
+      if (!pathStr) return;
+      try {
+        showError("");
+        const cur = await apiJson("/api/load", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ path: pathStr }),
+        });
+        renderSummary(cur);
+        state.page = 1;
+        state.selectedCid = null;
+        $("postsWrap").innerHTML = `<div class="empty-state">Đã nạp <strong>${escapeHtml(cur.filename)}</strong>. Hãy chọn cụm ở cột trái để xem bài viết.</div>`;
+        await loadClusters(false);
+      } catch (err) {
+        showError(err.message);
+      }
+    }
+
+    async function loadClusters(isRandom = false) {
+      try {
+        showError("");
+        state.randomMode = isRandom;
+        const params = new URLSearchParams({
+          sort_by: $("sortBy").value,
+          min_size: $("minSize").value || "1",
+          max_size: $("maxSize").value || "0",
+          page: String(state.page),
+          page_size: String(state.pageSize),
+        });
+        const jumpCid = $("jumpCid").value.trim();
+        if (jumpCid !== "" && !isRandom) params.set("cluster_id", jumpCid);
+        if (isRandom) {
+          params.set("random_sample", "12");
+          params.set("seed", String(Math.floor(Math.random() * 1e9)));
+        }
+
+        const data = await apiJson(`/api/clusters?${params.toString()}`);
+        state.totalMatching = data.total_matching;
+        const wrap = $("clusterList");
+        wrap.innerHTML = "";
+
+        if (!data.items || data.items.length === 0) {
+          wrap.innerHTML = `<div class="empty-state">Không có cụm nào khớp bộ lọc hiện tại.</div>`;
+          $("pagerInfo").textContent = "0 cụm";
+          return;
+        }
+
+        for (const item of data.items) {
+          const div = document.createElement("div");
+          div.className = "cluster-card" + (state.selectedCid === item.cluster_id ? " selected" : "");
+          div.innerHTML = `
+            <div class="cluster-head">
+              <span class="cid-tag">Cụm #${item.cluster_id}</span>
+              <span class="hot-badge">🔥 ${item.total_posts.toLocaleString()} bài (${item.unique_posts.toLocaleString()} gốc)</span>
+            </div>
+            <div class="meta-sub">💬 ${item.total_comments.toLocaleString()} cmt &bull; ${escapeHtml(item.start_time)} &rarr; ${escapeHtml(item.end_time)}</div>
+            <div class="preview-txt">${escapeHtml(item.preview)}</div>
+          `;
+          div.onclick = () => selectCluster(item.cluster_id, div);
+          wrap.appendChild(div);
+        }
+
+        const totalPages = Math.max(1, Math.ceil(state.totalMatching / state.pageSize));
+        $("pagerInfo").textContent = isRandom
+          ? `Ngẫu nhiên ${data.items.length} / ${state.totalMatching.toLocaleString()} cụm`
+          : `Trang ${state.page}/${totalPages} (${state.totalMatching.toLocaleString()} cụm)`;
+        $("btnPrev").disabled = isRandom || state.page <= 1;
+        $("btnNext").disabled = isRandom || state.page >= totalPages;
+
+        if (data.items.length > 0 && state.selectedCid === null) {
+          selectCluster(data.items[0].cluster_id, wrap.firstChild);
+        }
+      } catch (err) {
+        showError(err.message);
+      }
+    }
+
+    async function selectCluster(cid, cardEl = null) {
+      state.selectedCid = cid;
+      document.querySelectorAll(".cluster-card").forEach((el) => el.classList.remove("selected"));
+      if (cardEl) cardEl.classList.add("selected");
+
+      try {
+        showError("");
+        const params = new URLSearchParams({
+          limit: $("postLimit").value,
+          strategy: $("postStrategy").value,
+          dedup_view: $("dedupView").value,
+          seed: "42",
+        });
+        const data = await apiJson(`/api/cluster/${cid}?${params.toString()}`);
+        $("detailTitle").innerHTML = `Cụm #${data.cluster_id} &mdash; 🔥 Độ nóng: <strong>${data.total_posts.toLocaleString()} bài</strong> (${data.unique_posts.toLocaleString()} nội dung gốc) &bull; 💬 ${data.total_comments.toLocaleString()} cmt &bull; Đang xem ${data.showing} bài`;
+
+        const wrap = $("postsWrap");
+        wrap.innerHTML = "";
+        for (const p of data.posts) {
+          const card = document.createElement("div");
+          card.className = "post-card";
+          const repostPill = p.repost_count_in_cluster > 1
+            ? `<span class="pill repost">×${p.repost_count_in_cluster} bài đăng lại giống hệt</span>`
+            : "";
+          const cosPill = p.cosine_to_centroid !== null
+            ? `<span class="pill cos">cosine=${p.cosine_to_centroid}</span>`
+            : "";
+          const cmtBtn = p.num_comments > 0
+            ? `<button class="chip" data-cmt-idx="${p.post_idx}">💬 Xem ${p.num_comments} bình luận</button>`
+            : `<span class="pill">0 bình luận</span>`;
+
+          card.innerHTML = `
+            <div class="post-meta">
+              <span class="pill">post_idx=${p.post_idx}</span>
+              <span class="pill">${escapeHtml(p.published_time)}</span>
+              <span class="pill">${escapeHtml(p.domain || "unknown")}</span>
+              ${cosPill}
+              <span class="pill">sentiment=${p.sentiment_score}</span>
+              ${repostPill}
+              ${cmtBtn}
+            </div>
+            <div class="post-body">${escapeHtml(p.content)}</div>
+            <div class="comments-box" id="cmt-box-${p.post_idx}" style="display:none;"></div>
+          `;
+          const btn = card.querySelector("[data-cmt-idx]");
+          if (btn) {
+            btn.onclick = () => toggleComments(p.post_idx, btn);
+          }
+          wrap.appendChild(card);
+        }
+      } catch (err) {
+        showError(err.message);
+      }
+    }
+
+    async function toggleComments(postIdx, btn) {
+      const box = $(`cmt-box-${postIdx}`);
+      if (box.style.display === "flex") {
+        box.style.display = "none";
+        return;
+      }
+      box.style.display = "flex";
+      if (box.dataset.loaded === "1") return;
+      box.innerHTML = "Đang tải bình luận...";
+      try {
+        const data = await apiJson(`/api/post/${postIdx}/comments?limit=30`);
+        if (!data.comments || data.comments.length === 0) {
+          box.innerHTML = "<em>Không có bình luận.</em>";
+        } else {
+          box.innerHTML = data.comments.map((c) => `
+            <div><strong>${escapeHtml(c.published_time)}</strong> (sent=${c.sentiment_score}): ${escapeHtml(c.content)}</div>
+          `).join("");
+        }
+        box.dataset.loaded = "1";
+      } catch (err) {
+        box.innerHTML = `<span style="color:#991b1b;">${escapeHtml(err.message)}</span>`;
+      }
+    }
+
+    function openAblationModal() {
+      const rows = state.ablationRows;
+      const body = $("ablationBody");
+      if (!rows || rows.length === 0) {
+        body.innerHTML = "<p>Chưa có file <code>ablation_summary.csv</code> trong thư mục <code>cluster_runs</code>. Hãy chạy <code>ct-cluster ablation</code> trước.</p>";
+      } else {
+        const cols = ["run_id", "algorithm", "run_type", "window_minutes", "n_posts", "n_clusters", "n_ge5", "exp_H", "noise_pct", "boilerplate_pct", "top1_pct", "intra_cos", "silhouette", "elapsed_sec", "peak_rss_mb"];
+        const header = cols.map((c) => `<th>${c}</th>`).join("");
+        const trs = rows.map((r) => {
+          const tds = cols.map((c) => `<td>${escapeHtml(r[c] ?? "")}</td>`).join("");
+          return `<tr class="clickable-row" data-file="${escapeHtml(r.labels_file || "")}">${tds}</tr>`;
+        }).join("");
+        body.innerHTML = `<table><thead><tr>${header}</tr></thead><tbody>${trs}</tbody></table>`;
+        body.querySelectorAll("tr.clickable-row").forEach((tr) => {
+          tr.onclick = () => {
+            const fname = tr.dataset.file;
+            if (fname) {
+              $("ablationModal").style.display = "none";
+              loadFileByPath(fname);
+            }
+          };
+        });
+      }
+      $("ablationModal").style.display = "flex";
+    }
+
+    // Event bindings
+    $("btnLoad").onclick = () => {
+      const custom = $("customPath").value.trim();
+      loadFileByPath(custom || $("fileSelect").value);
+    };
+    $("fileSelect").onchange = () => {
+      $("customPath").value = "";
+      loadFileByPath($("fileSelect").value);
+    };
+    $("btnRefresh").onclick = () => refreshFiles(true);
+    $("btnFilter").onclick = () => { state.page = 1; loadClusters(false); };
+    $("sortBy").onchange = () => { state.page = 1; loadClusters(false); };
+    $("btnRandom").onclick = () => { state.selectedCid = null; loadClusters(true); };
+    $("btnPrev").onclick = () => { if (state.page > 1) { state.page--; loadClusters(false); } };
+    $("btnNext").onclick = () => { state.page++; loadClusters(false); };
+    $("postLimit").onchange = () => { if (state.selectedCid !== null) selectCluster(state.selectedCid); };
+    $("postStrategy").onchange = () => { if (state.selectedCid !== null) selectCluster(state.selectedCid); };
+    $("dedupView").onchange = () => { if (state.selectedCid !== null) selectCluster(state.selectedCid); };
+    $("btnAblation").onclick = openAblationModal;
+    $("btnCloseModal").onclick = () => { $("ablationModal").style.display = "none"; };
+    $("ablationModal").onclick = (e) => { if (e.target === $("ablationModal")) $("ablationModal").style.display = "none"; };
+
+    document.querySelectorAll(".controls button.chip").forEach((btn) => {
+      btn.onclick = () => {
+        document.querySelectorAll(".controls button.chip").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        $("minSize").value = btn.dataset.min;
+        $("maxSize").value = btn.dataset.max;
+        $("jumpCid").value = "";
+        state.page = 1;
+        loadClusters(false);
+      };
+    });
+
+    refreshFiles(true);
+  </script>
+</body>
+</html>

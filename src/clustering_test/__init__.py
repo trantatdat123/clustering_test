@@ -1,3 +1,3 @@
-"""clustering_test: Low-RAM preprocessing, Vietnamese dense embeddings, and online clustering."""
+"""clustering_test: Online and streaming clustering algorithms framework."""
 
 __version__ = "0.1.0"

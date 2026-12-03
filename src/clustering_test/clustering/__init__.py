@@ -41,6 +41,17 @@ from .sde_dpmm import (
     rising_log_factorial,
     simple_tokenize,
 )
+from .windowed import (
+    HierarchicalClusterResult,
+    WindowStats,
+    assign_orphans_streaming,
+    compute_sampled_cluster_cohesion,
+    compute_window_prototypes,
+    inspect_cluster_posts,
+    merge_prototypes_globally,
+    run_hyperparameter_ablation,
+    run_windowed_hierarchical_clustering,
+)
 
 __all__ = [
     "AliasTable",
@@ -82,4 +93,13 @@ __all__ = [
     "rising_log_factorial",
     "simple_tokenize",
     "tune_ogmc_grid",
+    "HierarchicalClusterResult",
+    "WindowStats",
+    "assign_orphans_streaming",
+    "compute_sampled_cluster_cohesion",
+    "compute_window_prototypes",
+    "inspect_cluster_posts",
+    "merge_prototypes_globally",
+    "run_hyperparameter_ablation",
+    "run_windowed_hierarchical_clustering",
 ]

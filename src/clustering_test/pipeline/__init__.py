@@ -1,0 +1,73 @@
+"""Chronological post-comment data preparation, one-time embedding, and CSR dataset loader."""
+
+from .dataset import (
+    COMMENT_EMBEDDINGS_FILENAME,
+    COMMENT_OFFSETS_FILENAME,
+    COMMENTS_PARQUET_FILENAME,
+    MANIFEST_FILENAME,
+    POST_EMBEDDINGS_FILENAME,
+    POSTS_PARQUET_FILENAME,
+    DatasetManifest,
+    NpySliceReader,
+    PostCommentDataset,
+    TimeChunkBatch,
+)
+from .dedup import (
+    BOILERPLATE_LABEL,
+    NOISE_LABEL,
+    PostDedupIndex,
+    WindowUniqueSlice,
+    build_post_dedup_index,
+    canonicalize_for_dedup,
+    is_boilerplate_post,
+)
+from .embedder import (
+    BaseEmbedder,
+    MockHashEmbedder,
+    ViettelAIEmbedder,
+    chunk_text_by_tokens,
+    embed_comments,
+    embed_posts,
+    estimate_tokens,
+    run_one_time_embedding,
+)
+from .prepare import (
+    iter_input_csv_files,
+    normalize_content,
+    parse_record_timestamp_ms,
+    prepare_sorted_dataset,
+    rechunk_existing_parquet_files,
+)
+
+__all__ = [
+    "MANIFEST_FILENAME",
+    "POSTS_PARQUET_FILENAME",
+    "COMMENTS_PARQUET_FILENAME",
+    "COMMENT_OFFSETS_FILENAME",
+    "POST_EMBEDDINGS_FILENAME",
+    "COMMENT_EMBEDDINGS_FILENAME",
+    "DatasetManifest",
+    "NpySliceReader",
+    "PostCommentDataset",
+    "TimeChunkBatch",
+    "BOILERPLATE_LABEL",
+    "NOISE_LABEL",
+    "PostDedupIndex",
+    "WindowUniqueSlice",
+    "build_post_dedup_index",
+    "canonicalize_for_dedup",
+    "is_boilerplate_post",
+    "BaseEmbedder",
+    "ViettelAIEmbedder",
+    "MockHashEmbedder",
+    "embed_posts",
+    "embed_comments",
+    "estimate_tokens",
+    "chunk_text_by_tokens",
+    "run_one_time_embedding",
+    "iter_input_csv_files",
+    "normalize_content",
+    "parse_record_timestamp_ms",
+    "prepare_sorted_dataset",
+    "rechunk_existing_parquet_files",
+]

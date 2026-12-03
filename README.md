@@ -1,20 +1,23 @@
 # clustering_test
 
-Pipeline xử lý và phân cụm dữ liệu văn bản tiếng Việt quy mô lớn gồm các bước:
-1. **Preprocessing (`clustering_test.preprocessing`)**: Streaming `JSON` → `CSV` tối ưu RAM (chỉ trích xuất `id`, `content`, hỗ trợ deduplicate bằng SQLite tạm).
-2. **EDA (`notebooks/eda_merged.ipynb`)**: Khám phá dữ liệu lớn (`data/preprocessed_csv/merged.csv`, >10.6 triệu dòng) bằng Polars streaming & lấy mẫu phân tầng `read_csv_batched`.
-3. **Dense Embedding (`clustering_test.embedding`)**: Chuẩn hóa tiếng Việt (Unicode NFC, tự động tách từ cho model gốc PhoBERT) và sinh vector dense embedding (`mean` / `cls` pooling, FP16 trên CUDA).
-4. **Online Clustering (`clustering_test.clustering`)**: Framework phân cụm trực tuyến (`OnlineClusterer`, `GibbsClusterer`, `BaseClusterer`, `ClustererFactory`) với 5 thuật toán đã triển khai đầy đủ: **`OGMC`**, **`DBSTREAM`**, **`IGMM`**, **`GaussianLDA`**, và **`SDEDPMM`**.
+Framework chuẩn bị dữ liệu Post/Comment theo chiều thời gian toàn cục, chạy embedding 1 lần lưu vào `data/`, và phân cụm trực tuyến 2 tầng (Post trước → Comment thuộc Post sau):
+1. **Data & One-Time Embedding Pipeline (`clustering_test.pipeline`)**:
+   - Đọc toàn bộ CSV (`post, comment1..comment20` dạng JSON), chuẩn hóa `content`, **sort tăng dần theo thời gian trên toàn bộ dataset**, xây dựng chỉ mục CSR `comment_offsets` ($O(1)$ từ Post → Comment).
+   - Cung cấp interface `BaseEmbedder` (gắn service embedding trên server) và `run_one_time_embedding()` hỗ trợ ghi trực tiếp `memmap` (`.npy`), checkpoint/resume và tự động bỏ qua nếu đã embed xong.
+2. **Online Clustering (`clustering_test.clustering`)**: Framework phân cụm trực tuyến (`OnlineClusterer`, `GibbsClusterer`, `BaseClusterer`, `ClustererFactory`) với 5 thuật toán: **`OGMC`**, **`DBSTREAM`**, **`IGMM`**, **`GaussianLDA`**, và **`SDEDPMM`**.
 
 ## Cấu trúc thư mục
 
 ```text
 clustering_test/
-├── data/                              # Dữ liệu gốc & CSV đã preprocess (ignored by git)
-├── instructions/                      # Tài liệu đặc tả & logic thuật toán (OGMC, DBSTREAM, IGMM)
+├── data/                              # Dữ liệu gốc & dataset đã sort + embedding (ignored by git)
+├── instructions/                      # Tài liệu đặc tả & logic thuật toán
 ├── src/clustering_test/
-│   ├── preprocessing/                 # Streaming JSON -> CSV (json_to_csv.py)
-│   ├── embedding/                     # Vietnamese dense embedding pipeline (pipeline.py)
+│   ├── pipeline/                      # Sort thời gian toàn cục, one-time embedding & CSR loader
+│   │   ├── prepare.py                 # Đọc toàn bộ CSV, sort thời gian, xuất Parquet + CSR offsets
+│   │   ├── embedder.py                # BaseEmbedder, ServerEmbedderTemplate, run_one_time_embedding
+│   │   ├── dataset.py                 # PostCommentDataset (mmap, iter_post_stream, get_post_comments)
+│   │   └── cli.py                     # CLI: ct-data prepare / embed / inspect
 │   └── clustering/                    # Base framework + OGMC, DBSTREAM, IGMM, GaussianLDA, SDEDPMM
 │       ├── base.py                    # BaseClusterer, GibbsClusterer, ClustererFactory, EventBus
 │       ├── ogmc.py                    # Online Gaussian Mixture Clustering + BCubed F-measure & grid search
@@ -23,13 +26,11 @@ clustering_test/
 │       ├── gaussian_lda.py            # Gaussian LDA (Cholesky + Alias MH Gibbs, fix/online OOV)
 │       └── sde_dpmm.py                # One-Pass SDE-DPMM (Word Dirichlet-Mult + Sentiment Student-t)
 ├── notebooks/
-│   ├── preprocess_local.ipynb         # Chạy preprocess streaming trên máy local
-│   ├── eda_merged.ipynb               # EDA file merged.csv (>10.6M dòng) bằng Polars streaming
-│   ├── colab_embedding.ipynb          # Notebook tự chứa để chạy GPU trên Google Colab
+│   ├── embedding_test.ipynb           # Quy trình prepare -> embed 1 lần -> phân cụm 2 tầng (Post -> Comment)
+│   ├── eda_merged.ipynb               # EDA dữ liệu lớn bằng Polars streaming
 │   └── test.ipynb                     # Demo nhanh online clustering
 └── tests/                             # Automated unit tests
-    ├── test_preprocessing.py
-    ├── test_embedding.py
+    ├── test_post_comment_pipeline.py
     ├── test_clustering.py
     ├── test_ogmc.py
     ├── test_dbstream.py
@@ -44,39 +45,50 @@ clustering_test/
 pip install -e . --no-build-isolation --no-deps
 ```
 
-Cài đặt thêm các gói tùy chọn (tách từ tiếng Việt, notebook, dev/test) nếu cần:
+Cài đặt thêm các gói tùy chọn (notebook, dev/test) nếu cần:
 
 ```bash
-pip install -e ".[vn,notebook,dev]"
-# Nếu chạy notebooks/eda_merged.ipynb cần thêm:
-pip install polars matplotlib seaborn
+pip install -e ".[notebook,dev]"
 ```
 
 ## Sử dụng nhanh
 
-### 1. Preprocess JSON → CSV (`id`, `content`)
-```bash
-# Mỗi file JSON -> 1 file CSV
-python -m clustering_test.preprocessing.json_to_csv -i data/data -o data/preprocessed_csv --per-file --skip-existing
+### 1. Chuẩn hóa & Sort thời gian toàn cục + Chạy Embedding 1 lần lưu vào `data/`
 
-# Hoặc gộp thành 1 file CSV (tự dùng SQLite dedup khi >10 file)
-python -m clustering_test.preprocessing.json_to_csv -i data/data -o data/preprocessed_csv/merged.csv
+```bash
+# Bước 1: Đọc toàn bộ 31 file CSV, sort tăng dần theo thời gian toàn cục -> data/post_comments_embedded/
+python -m clustering_test.pipeline.cli prepare -i data/post_comments_v2/post_comments_v2 -o data/post_comments_embedded
+
+# Bước 2 (chạy đúng 1 lần khi gắn server embedding):
+python -m clustering_test.pipeline.cli embed -d data/post_comments_embedded --endpoint-url http://your-server/embed --batch-size 128
+
+# Kiểm tra nhanh thống kê & thứ tự thời gian:
+python -m clustering_test.pipeline.cli inspect -d data/post_comments_embedded
 ```
 
-### 2. EDA dữ liệu `merged.csv`
-Mở và chạy [notebooks/eda_merged.ipynb](notebooks/eda_merged.ipynb) để thống kê toàn tập dữ liệu (>10.6M dòng, 3.14 GiB) bằng Polars streaming, kiểm tra tỷ lệ null/trùng lặp, phân phối độ dài (`char_len`, `word_count`), nhiễu (SĐT, URL, emoji/dấu câu) và top unigrams/bigrams.
+Hoặc trong Python (kế thừa `BaseEmbedder` để gọi service riêng trên server):
 
-### 3. Sinh Dense Embedding tiếng Việt
-```bash
-# Mặc định: bkai-foundation-models/vietnamese-bi-encoder (mean pooling + auto word segmentation)
-python -m clustering_test.embedding.pipeline -i data/preprocessed_csv/1.csv -o embeddings.pt --batch-size 128
+```python
+from clustering_test.pipeline import BaseEmbedder, PostCommentDataset, run_one_time_embedding
 
-# Hoặc AITeamVN/Vietnamese_Embedding / BAAI/bge-m3 (CLS pooling)
-python -m clustering_test.embedding.pipeline -i data/preprocessed_csv/1.csv -o embeddings.pt \
-  --model-name AITeamVN/Vietnamese_Embedding --pooling cls --max-length 512 --batch-size 64
+class MyServerEmbedder(BaseEmbedder):
+    def embed_batch(self, texts):
+        # Gọi API/gRPC service trên server và trả về mảng (len(texts), D)
+        ...
+
+# Chạy đúng 1 lần (nếu đã completed trong manifest.json sẽ tự bỏ qua)
+run_one_time_embedding("data/post_comments_embedded", MyServerEmbedder(), batch_size=128)
+
+# Các lần phân cụm sau chỉ load trực tiếp từ data/ (zero-copy mmap):
+ds = PostCommentDataset.load("data/post_comments_embedded", mmap=True, require_embeddings=True)
+# Tầng 1: Duyệt luồng Post theo thứ tự thời gian toàn cục
+for start, end, post_vecs, post_ts in ds.iter_post_stream(batch_size=1024):
+    ...
+# Tầng 2: Lấy các Comment (và vector embedding) của Post thứ i trong O(1)
+cmt_records, cmt_vecs = ds.get_post_comments(post_idx=42)
 ```
 
-### 4. Chạy Online Clustering trong Python
+### 2. Chạy Online Clustering trong Python
 `ClustererFactory` hỗ trợ khởi tạo thống nhất cho `"ogmc"`, `"dbstream"`, `"igmm"`, `"gaussian_lda"` (`"glda"`), và `"sde_dpmm"` (`"sdedpmm"`):
 
 ```python
